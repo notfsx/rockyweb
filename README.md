@@ -6,6 +6,8 @@ Rockyweb answers cookie banners with the choice you set once, blocks ads and tra
 
 The same package also runs in Microsoft Edge and Brave: cookie banners, blocking, the site switch, the element picker, reports and settings after a restart were checked in Edge 158 and Brave 1.100 on Windows 11 on 2 December 2026 (loaded unpacked; installing from the store in those browsers was not tried).
 
+Firefox: in testing, not on addons.mozilla.org yet. [How to try it](#firefox-desktop-in-testing).
+
 ![Demo: a cookie banner on a labelled demo page is refused with the user's choice, the refusal survives a reload, and a box is hidden with the element picker and brought back with Ctrl+Z](docs/demo.gif)
 
 *Recorded with the real extension in a clean browser profile, on a demo page served from the recording computer. Re-record with `npm run demo`.*
@@ -66,7 +68,7 @@ Off by default, and only available with on-device AI on. Turn on "automatically 
 - **Never** runs in Incognito or in Light mode, and never overrides your explicit choices (cookie categories, saved consent, site and domain choices, "newsletter prompts" set to hide or leave alone).
 - **Describe a change** (popup, gear) is separate and on request only: see [Page changes](#page-changes-describe-a-change-and-page-fixes).
 
-On a machine without Nano everything else works as before; the AI controls are greyed out with an explanation.
+On a computer that cannot run Nano everything else works as before; the AI controls are greyed out with an explanation. In a browser with no built-in model at all (Firefox, or Chrome before 138) they are not shown.
 
 ## Page changes: describe a change, and page fixes
 
@@ -90,7 +92,7 @@ A global operating choice, separate from the per-site modes. Precedence (in `run
 
 - **Kept:** declarative blocking, link cleaning, element hiding, your site settings, and explicit newsletter choices.
 - **Paused:**
-  - on-device AI (describe a change, automatic optimisation, keeping the model loaded) and page fixes; their switches are greyed out in settings;
+  - on-device AI (describe a change, automatic optimisation, keeping the model loaded) and page fixes; their switches are greyed out in settings (or not shown, in a browser with no model at all);
   - tracker learning and request header observation (only top-level navigations are observed);
   - the third-party domain list;
   - deep page scanning and retries.
@@ -148,6 +150,24 @@ A fresh install opens a two-step setup (`options.html#welcome`). Protection alre
 
 After done, the settings page opens. Changes for a single website live on the toolbar icon. Updates never open setup.
 
+## Firefox (desktop, in testing)
+
+Rockyweb runs in Firefox 142 or newer from the same code. It is not on addons.mozilla.org yet, so there is no public install link; to try it, build it and load it as a temporary add-on:
+
+```bash
+npm run build:firefox
+```
+
+Then open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `build/firefox/manifest.json`. Firefox removes a temporary add-on when it closes. `npm run start:firefox` does the same in a fresh profile with web-ext.
+
+`scripts/build-firefox.mjs` copies `extension/` to `build/firefox/` and writes a Firefox manifest: the background files run as an event page (Firefox has no extension service workers), the add-on ID is `rockyweb@notfsx`, the minimum version is 142.0, data collection is declared as none, and the name is shortened to the 45 characters addons.mozilla.org allows. The `extension/` folder and the Chrome package are not changed by it.
+
+What works in Firefox, checked by `npm run test:firefox` in Firefox 142.0 and 161.0.1: cookie banners refused with your choice (including a banner whose biggest button accepts), the choice kept after a reload, consent platform APIs called in the page, ad blocking and its count, the analytics stand-in, tracking parameter removal, tracker learning, the per-site switch, the element picker with Ctrl+Z, Light mode, "report a site problem" (it reads the Firefox version), sync writing only settings to Firefox's sync storage, the event page waking again after Firefox suspends it, settings kept after a restart, and the notice when access to websites is withdrawn. Sync between two real computers through a Firefox account was not tested.
+
+What is different: the on-device AI features need Chrome's built-in model, so Firefox does not show them. Optional sync goes through Firefox Sync (with add-ons ticked in Firefox's sync settings).
+
+Not done yet: Firefox for Android (not declared in the manifest; the element picker relies on a mouse and keyboard, and nothing was tested on a phone) and Safari.
+
 ## Development
 
 ```bash
@@ -187,7 +207,23 @@ npm run build          # regenerate rules/*.json and the icons (icons need Playw
 ```
 
 ```bash
-npm run package        # verify, then build dist/rockyweb-<version>.zip for the Web Store
+npm run package        # verify, then build dist/rockyweb-chrome-<version>.zip for the Chrome Web Store
+```
+
+```bash
+npm run package:all    # verify, lint the Firefox build, then build both dist/rockyweb-chrome-<version>.zip and dist/rockyweb-firefox-<version>.zip
+```
+
+```bash
+npm run inspect:package -- dist/rockyweb-chrome-1.3.0.zip dist/rockyweb-firefox-1.3.0.zip   # open the zips and check what a reviewer will see
+```
+
+```bash
+npm run lint:firefox   # build build/firefox and run Mozilla's web-ext lint on it
+```
+
+```bash
+npm run test:firefox   # real Firefox, headless, through WebDriver BiDi; ROCKYWEB_FIREFOX=<path> picks the browser
 ```
 
 ```bash
@@ -214,7 +250,7 @@ Playwright and axe-core are dev dependencies: run `npm install`, then `npx playw
 
 `npm run test:nano` loads `extension/` into your own Chrome through the debugging pipe, so no "Load unpacked" click is needed. Set `NANO_PROFILE` to keep its profile (and the multi-GB model) out of a synced folder such as OneDrive, and `NANO_DOWNLOAD=yes` to start the model download without asking.
 
-Store submission text, permission justifications and image list: [store/LISTING.md](store/LISTING.md).
+Store submission text, permission justifications and image list: [store/LISTING.md](store/LISTING.md) for Chrome, [store/FIREFOX.md](store/FIREFOX.md) for Firefox.
 
 ## Layout
 
@@ -227,10 +263,12 @@ extension/      the extension (manifest, background, content script, popup, opti
   ui/           theme, fonts and UI helpers
   icons/        icons (generated from assets/rocky-logo.webp)
 assets/         logo source artwork (not shipped)
-docs/           the README demo (not shipped)
-scripts/        build, verify, package and store image scripts
-store/          Web Store listing text and images
-tests/          unit tests and the end-to-end suite
+docs/           the README demo and the two-minute test for UK and EU testers (not shipped)
+scripts/        build, verify, package and store image scripts; build-firefox.mjs writes the Firefox build
+store/          Chrome Web Store and Firefox Add-ons listing text and images
+tests/          unit tests, the Chromium end-to-end suites, and tests/firefox/ for real Firefox
+build/          generated Firefox build (git-ignored)
+dist/           built store zips (git-ignored)
 ```
 
 ## Known limitations
@@ -264,5 +302,5 @@ Checked on 2026-11-15 (third round up to 2026-11-19, loading as a user meets it 
   - The paired fixtures, latency and memory (first round).
 - **Real Incognito window, measured:** allowed in Incognito, a private window makes no AI requests, learns no trackers, leaves no tab record in `chrome.storage.session` and nothing in the export; a normal window in the same run does all of those.
 - **Model double:** the 47 automatic optimisation, Light and consent browser checks, the settings download and availability states, and `npm run perf`.
-- **No model at all:** the 37 core browser checks and the greyed-out AI controls in Chromium where `LanguageModel` reports `unavailable`, and 5 checks in Chrome for Testing 116, which has no `LanguageModel` at all.
+- **No model at all:** the 37 core browser checks and the greyed-out AI controls in Chromium where `LanguageModel` reports `unavailable`, and 5 checks in Chrome for Testing 116, which has no `LanguageModel` at all (the AI page is left out there; this check was updated for 1.3.0 and is also covered in real Firefox by `npm run test:firefox`).
 - Choices you make yourself in an Incognito window (for example a site's mode) are saved like any other choice, but never synced. Rockyweb never learns from or records private browsing on its own.

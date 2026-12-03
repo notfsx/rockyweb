@@ -8,7 +8,7 @@ Everything needed to publish Rockyweb. Text here is ready to paste into the deve
 npm run package
 ```
 
-Upload `dist/rockyweb-chrome-1.2.0.zip`. The script runs the verification checks first and leaves out Chrome's `_metadata` cache.
+Upload `dist/rockyweb-chrome-<version>.zip` (the version in `extension/manifest.json`; 1.2.0 for the first public listing). The script runs the verification checks first and leaves out Chrome's `_metadata` cache.
 
 ## 2. Store listing
 
