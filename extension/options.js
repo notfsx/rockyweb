@@ -7,7 +7,13 @@
   const { h, send, seg, onOff, toggle, fmt, timeAgo, errorText, keepFocus, infoText, hintUses, countHintUse, hintFor } = RW.UI;
   const $ = (id) => document.getElementById(id);
 
-  const PAGES = ['welcome', 'protection', 'cookies', 'custom', 'websites', 'trackers', 'hidden', 'ai', 'data'];
+  // A browser with no built-in model at all (Firefox, Chrome before 138) gets no AI page; a Chrome that
+  // has the API but cannot run it here keeps the page, greyed out with the reason.
+  const AI_ABSENT = typeof self.LanguageModel === 'undefined';
+  const PAGES = ['welcome', 'protection', 'cookies', 'custom', 'websites', 'trackers', 'hidden', 'ai', 'data'].filter((p) => !(AI_ABSENT && p === 'ai'));
+  // Sync goes through the browser's own sync service, which Firefox and Chrome name and set up differently.
+  const FIREFOX = typeof browser !== 'undefined' && !!(browser.runtime && browser.runtime.getBrowserInfo);
+  const SYNC_NAME = FIREFOX ? 'Firefox Sync' : 'Chrome sync';
   const MODE_LABEL = { off: 'off', consent_only: 'consent', balanced: 'balanced', strict: 'strict', custom: 'custom' };
   const HEURISTIC_TEXT = { off: 'ignored', cookie_strip: 'cookies stripped', hard_block: 'blocked' };
   const CONSENT_TEXT = { off: 'left alone', custom_categories: 'your choices', strict_reject: 'reject all' };
@@ -76,6 +82,7 @@
     if (id === 'welcome' && shown !== 'welcome') Object.assign(wiz, { step: 1, tier: null, cats: null, mode: null });
     shown = id;
     for (const p of PAGES) $(p).hidden = p !== id;
+    if (AI_ABSENT) $('ai').hidden = true;
     $('nav').hidden = id === 'welcome';
     for (const a of document.querySelectorAll('#nav a')) {
       if (a.getAttribute('href') === `#${id}`) a.setAttribute('aria-current', 'page');
@@ -597,7 +604,7 @@
       h('p', {}, 'rockyweb ', h('b', { text: `v${diag.version}` }),
         ` · ${Object.keys(S.siteProfiles).length} websites · ${Object.keys(S.learnedTrackers).length} domains seen · ${diag.dynamicRuleCount} rules built from your settings`),
       h('p', { text: syncInfo.enabled
-        ? 'Rockyweb has no server, makes no network requests of its own, has no analytics and loads no remote code. With sync on, your settings, website modes and page changes also travel through Chrome sync.'
+        ? `Rockyweb has no server, makes no network requests of its own, has no analytics and loads no remote code. With sync on, your settings, website modes and page changes also travel through ${SYNC_NAME}.`
         : 'Everything stays in this browser. Rockyweb makes no network requests of its own, has no analytics and loads no remote code.' }),
       h('p', {}, 'Open source: ', h('a', { href: 'https://github.com/notfsx/rockyweb', target: '_blank', rel: 'noopener noreferrer', text: 'github.com/notfsx/rockyweb' })),
       h('p', { text: 'Named after Rocky, a British cocker spaniel who loved his tennis ball, a good nap and his dinner. Font: Lexend Deca, SIL Open Font License.' }),
@@ -606,18 +613,25 @@
       const el = $('aiDiagnostics');
       if (!el) return;
       const words = { absent: 'not offered by this browser', unavailable: 'unavailable on this device', downloadable: 'not downloaded', downloading: 'downloading', available: 'ready', error: 'not responding' };
-      el.textContent = `On-device AI in the background: ${words[st.availability] || st.availability} · ${st.stats.prompts} model call${st.stats.prompts === 1 ? '' : 's'} since Chrome started · ${st.hasSession ? 'session open' : 'no session open'}`;
+      el.textContent = `On-device AI in the background: ${words[st.availability] || st.availability} · ${st.stats.prompts} model call${st.stats.prompts === 1 ? '' : 's'} since the browser started · ${st.hasSession ? 'session open' : 'no session open'}`;
     }).catch(() => {});
   }
 
   // ---- Chrome sync (opt-in, per device)
   let syncInfo = { enabled: false };
 
+  const FIREFOX_SYNC_TEXT = [
+    'Keeps your settings, website modes and page changes the same in Firefox on your other computers. Off by default.',
+    'It uses Firefox Sync, so it works when you are signed in to Firefox and "Add-ons" is ticked in Firefox’s sync settings; otherwise the copy stays on this computer. What syncs leaves this device through Mozilla’s Firefox Sync and is kept with your Mozilla account’s sync data; Rockyweb itself has no server. Learned trackers, statistics, Light mode and any website you changed in a private window stay on this device. Turn it on for each computer. The first time, websites from both sides are combined, the newer setting wins where both have the same website, and the general settings come from your other computers if they already sync. Firefox allows about 100 KB; if it fills up, the websites changed longest ago stay on their own device.'
+  ];
+
   function renderSync() {
     const st = syncInfo;
     $('syncDescription').replaceChildren(infoText(
+      ...(FIREFOX ? FIREFOX_SYNC_TEXT : [
       'Keeps your settings, website modes and page changes the same in Chrome on your other computers. Off by default.',
-      'It uses Chrome sync, so it works when you are signed in to Chrome with sync on; otherwise the copy stays on this computer. What syncs leaves this device through Google’s Chrome sync and is kept with your Google Account’s sync data; Rockyweb itself has no server. Learned trackers, statistics, automatic adjustment memory, Light mode, automatic optimisation and any website you changed in an Incognito window stay on this device. Turn it on for each computer. The first time, websites from both sides are combined, the newer setting wins where both have the same website, and the general settings come from your other computers if they already sync. Chrome allows about 100 KB; if it fills up, the websites changed longest ago stay on their own device.',
+      'It uses Chrome sync, so it works when you are signed in to Chrome with sync on; otherwise the copy stays on this computer. What syncs leaves this device through Google’s Chrome sync and is kept with your Google Account’s sync data; Rockyweb itself has no server. Learned trackers, statistics, automatic adjustment memory, Light mode, automatic optimisation and any website you changed in an Incognito window stay on this device. Turn it on for each computer. The first time, websites from both sides are combined, the newer setting wins where both have the same website, and the general settings come from your other computers if they already sync. Chrome allows about 100 KB; if it fills up, the websites changed longest ago stay on their own device.'
+      ]),
       'sync'));
     const sw = toggle(!!st.enabled, (v) => setSync(v), 'Sync across your devices');
     sw.setAttribute('aria-describedby', 'syncStatus');
@@ -627,8 +641,8 @@
     if (!st.enabled) bits.push('Off. Everything stays on this device.');
     else {
       bits.push(st.lastSyncAt ? `On. Synced ${timeAgo(st.lastSyncAt)}, ${kb(st.bytes)} KB of ${kb(st.quota || 102400)} KB.` : 'On. Syncing…');
-      if (st.skipped) bits.push(`${st.skipped} website${st.skipped === 1 ? '' : 's'} left out: Chrome’s sync limit is full.`);
-      if (st.privateSites) bits.push(`${st.privateSites} website${st.privateSites === 1 ? '' : 's'} changed in Incognito stay${st.privateSites === 1 ? 's' : ''} on this device.`);
+      if (st.skipped) bits.push(`${st.skipped} website${st.skipped === 1 ? '' : 's'} left out: the browser’s sync limit is full.`);
+      if (st.privateSites) bits.push(`${st.privateSites} website${st.privateSites === 1 ? '' : 's'} changed in ${FIREFOX ? 'a private window' : 'Incognito'} stay${st.privateSites === 1 ? 's' : ''} on this device.`);
       if (st.lastError) bits.push(`Could not sync just now (${st.lastError}); Rockyweb tries again in a minute.`);
     }
     const status = $('syncStatus');
@@ -655,7 +669,7 @@
   }
 
   async function clearSyncCopy() {
-    if (!confirm('Remove Rockyweb’s copy from Chrome sync and turn sync off here? Your settings on this device stay. Turn sync off on your other computers first, or they will put the copy back.')) return;
+    if (!confirm(`Remove Rockyweb’s copy from ${SYNC_NAME} and turn sync off here? Your settings on this device stay. Turn sync off on your other computers first, or they will put the copy back.`)) return;
     try { syncInfo = (await send(A.CLEAR_SYNC_COPY)).sync; toast('Synced copy removed'); } catch (err) { toast(errorText(err), true); }
     await load();
   }
@@ -675,6 +689,11 @@
 
   // ---------------------------------------------------------------- wiring
 
+  if (AI_ABSENT) {
+    for (const a of document.querySelectorAll('#nav a[href="#ai"]')) a.hidden = true;
+    const memory = $('aiMemoryText') && $('aiMemoryText').closest('.setting');
+    if (memory) memory.hidden = true;
+  }
   window.addEventListener('hashchange', showPage);
   showPage();
   $('setupNext').addEventListener('click', () => setupStep(2));

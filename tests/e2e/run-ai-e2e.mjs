@@ -322,13 +322,14 @@ try {
     await p.click('#aiMasterSetup button.on');
   };
 
-  await check('settings: on-device AI is off by default; an absent LanguageModel greys out the switch with an explanation', async () => {
+  await check('settings: on-device AI is off by default; with no LanguageModel at all the AI page is left out', async () => {
     assert.equal((await aiState()).enabled, false, 'off on a fresh install');
     const p = await optionsWith('absent');
     const ui = await aiUi(p);
-    assert.equal(ui.disabled, true);
+    assert.equal(ui.disabled, true, 'its switch could not be used even if reached');
     assert.equal(ui.features, false);
-    assert.match(ui.status, /unavailable in this browser or on this computer/);
+    const shown = await p.evaluate(() => ({ nav: [...document.querySelectorAll('#nav a[href="#ai"]')].some((a) => !a.hidden), page: !document.getElementById('ai').hidden }));
+    assert.deepEqual(shown, { nav: false, page: false });
     await p.close();
   });
 
@@ -988,7 +989,7 @@ try {
     await sw.evaluate(() => broker.release());
   });
 
-  await check('describe a change: preview, confirm, apply, undo; unavailable AI is explained', async () => {
+  await check('describe a change: preview, confirm, apply, undo; unavailable AI is explained, no model API leaves it out', async () => {
     await visit(at('describe.test', '/plain'));
     const tabId = await tabIdOf(at('describe.test', '/'));
     const pop = await context.newPage();
@@ -1061,11 +1062,22 @@ try {
     await none.addInitScript(() => Object.defineProperty(window, 'LanguageModel', { configurable: true, writable: true, value: undefined }));
     await none.goto(`chrome-extension://${extId}/popup.html?tabId=${tabId}&view=advanced`);
     await sleep(500);
-    await none.click('text=describe a change');
-    await sleep(300);
-    assert.match(await none.textContent('.describe'), /unavailable in this browser or on this device/);
-    assert.equal(await none.evaluate(() => document.querySelector('.describe-input').disabled), true);
+    // No model API at all (Firefox, Chrome before 138): the row is left out rather than greyed out.
+    assert.equal(await none.locator('text=describe a change').count(), 0, 'no describe row without a model API');
+    assert.equal(await none.locator('.describe-toggle, .describe-input').count(), 0);
+    assert.match(await none.textContent('.section-t'), /this site/, 'the rest of the advanced view is there');
     await none.close();
+
+    // The API is there but cannot run on this device: the row stays and says why.
+    const cannot = await context.newPage();
+    await cannot.addInitScript(() => Object.defineProperty(window, 'LanguageModel', { configurable: true, writable: true, value: { async availability() { return 'unavailable'; }, async create() { throw new Error('unavailable'); } } }));
+    await cannot.goto(`chrome-extension://${extId}/popup.html?tabId=${tabId}&view=advanced`);
+    await sleep(500);
+    await cannot.click('text=describe a change');
+    await sleep(300);
+    assert.match(await cannot.textContent('.describe'), /unavailable in this browser or on this device/);
+    assert.equal(await cannot.evaluate(() => document.querySelector('.describe-input').disabled), true);
+    await cannot.close();
   });
 
   // ---- page edits and page fixes

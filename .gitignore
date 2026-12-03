@@ -9,3 +9,5 @@ dist/
 .nano-profile/
 tests/sites/.out/
 tests/sites/.data/
+build/
+web-ext-artifacts/

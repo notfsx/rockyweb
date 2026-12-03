@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A browser with no built-in AI at all (no LanguageModel anywhere, as in Chrome 116). Nothing is faked:
 // run it with ROCKYWEB_CHROME pointing at an older Chrome, e.g. Chrome for Testing 116.
-// Checks: the worker and pages see no model, settings explain it, AI stays off even if the stored
+// Checks: the worker and pages see no model, settings leave the AI page out, AI stays off even if the stored
 // preference says on, and pages with overlays or unknown cookie banners are left alone without errors.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -66,12 +66,16 @@ try {
     assert.deepEqual(st.consent.languages, []);
   });
 
-  await check('settings: the on-device AI switch is greyed out with an explanation', async () => {
-    await ext.reload();
+  // No model API at all: the AI page and its menu entry are not shown (a Chrome that has the API but
+  // cannot run it keeps them, greyed out with the reason; run-ai-e2e.mjs covers that).
+  await check('settings: no AI page or menu entry, since this browser has no model', async () => {
+    await ext.goto(`chrome-extension://${extId}/options.html#ai`);
     await sleep(800);
-    const ui = await ext.evaluate(() => ({ disabled: document.querySelector('#aiMasterToggle .switch').disabled, status: document.getElementById('aiMasterStatus').textContent }));
-    assert.equal(ui.disabled, true);
-    assert.match(ui.status, /unavailable in this browser or on this computer/);
+    const ui = await ext.evaluate(() => ({
+      nav: [...document.querySelectorAll('#nav a[href="#ai"]')].some((a) => !a.hidden),
+      page: !document.getElementById('ai').hidden
+    }));
+    assert.deepEqual(ui, { nav: false, page: false });
   });
 
   // Even if a synced or imported preference says on, nothing AI runs.

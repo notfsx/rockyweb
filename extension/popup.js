@@ -22,8 +22,14 @@
   };
   const DECISION_WORD = { reject: 'rejected', accept: 'accepted', custom: 'custom' };
 
+  // No built-in model at all (Firefox, Chrome before 138): no AI rows. A Chrome that has the API but
+  // cannot use it still shows them, with the reason.
+  const AI_ABSENT = typeof self.LanguageModel === 'undefined';
   let tab = null;
   let data = null;
+  // False when the browser holds back access to websites (Firefox lets people take it away; Chrome's
+  // "on click" site access does the same). Nothing works on pages until it is given back.
+  let siteAccess = true;
   let advanced = false;
   let dirty = false;
   let errorMsg = '';
@@ -56,6 +62,7 @@
 
   async function load() {
     try {
+      siteAccess = await chrome.permissions.contains({ origins: ['<all_urls>'] }).catch(() => true);
       data = await send(A.GET_POPUP_STATE, { tabId: tab.id });
       errorMsg = '';
     } catch (err) {
@@ -126,8 +133,17 @@
 
   const render = () => keepFocus(renderView);
 
+  function renderAccess() {
+    return h('div', { class: 'access', role: 'alert' },
+      h('p', { text: 'Rockyweb is not allowed to read and change websites, so it cannot answer cookie banners, hide ads or remember hidden parts of pages.' }),
+      // Requested straight from the click: browsers only show the prompt for a direct user action.
+      h('button', { class: 'adj-btn primary', type: 'button', id: 'access-allow', text: 'allow on all websites',
+        onclick: () => { chrome.permissions.request({ origins: ['<all_urls>'] }).then((ok) => { if (ok) load(); }, () => {}); } }));
+  }
+
   function renderView() {
     main.replaceChildren();
+    if (!siteAccess) main.append(renderAccess());
     if (!data) {
       main.append(renderDropped());
       return;
@@ -326,15 +342,16 @@
       h('p', { class: 'note', text: cfg.tier === 'custom' ? 'saved for this site' : 'changing a switch makes this site custom' }),
       row('newsletter prompts', seg(['auto', 'hide', 'keep'].map((v) => ({ value: v, label: NEWSLETTER_LABEL[v] })),
         cfg.newsletterPrompts, setNewsletter, 'Newsletter prompts on this site')),
-      h('p', { class: 'note', text: aiStatusText(cfg) }));
+      ...[aiStatusText(cfg)].filter(Boolean).map((text) => h('p', { class: 'note', text })));
 
-    return [site, renderDescribe(cfg), renderDomains(cfg), renderLinks(cfg)];
+    return [site, AI_ABSENT ? null : renderDescribe(cfg), renderDomains(cfg), renderLinks(cfg)].filter(Boolean);
   }
 
   function aiStatusText(cfg) {
     const caps = data.capabilities || {};
     if (cfg.newsletterPrompts === 'hide') return 'newsletter overlays are hidden here because you chose to';
     if (cfg.newsletterPrompts === 'keep') return 'Rockyweb leaves newsletter prompts alone here';
+    if (AI_ABSENT) return '';
     if (!cfg.aiEnabled) return 'on-device AI is off (settings, AI)';
     if (!cfg.aiPreference) return 'automatic optimisation is off (turn it on in settings)';
     if (caps.aiPausedReason === 'light') return 'AI is paused in Light mode';

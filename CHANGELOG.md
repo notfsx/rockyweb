@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.0
+
+### New
+
+- **Firefox (desktop) build.** The same extension, built for Firefox 142 or newer by `npm run build:firefox` with a Firefox manifest: it runs as an event page instead of a service worker, carries the add-on ID `rockyweb@notfsx`, and declares that it collects no data. Cookie banners, ad and tracker blocking, tracker learning, tracking parameter removal, the per-site switch and modes, the element picker with undo, Light mode and "report a site problem" all work there. It is not yet on addons.mozilla.org. New commands: `npm run lint:firefox`, `npm run test:firefox`, `npm run start:firefox` and `npm run package:firefox` (or `package:all` for both zips).
+- When you have withdrawn Rockyweb's access to websites (Firefox lets you do this from the add-ons menu, Chrome with "on click"), the popup says what that stops and offers to allow it again.
+
+### Changed
+
+- In a browser with no built-in AI model at all (Firefox, or Chrome before 138) the AI page, its menu entry and "describe a change" are left out rather than greyed out. A Chrome that has the model API but cannot run it here still shows them greyed out with the reason.
+- Settings name the right sync service (Firefox Sync or Chrome sync) and private window type.
+
+### Fixed
+
+- Blocked ads and trackers are counted in Firefox, once each, although Firefox reports a blocked request differently and asks for some scripts twice.
+
 ## 1.2.0
 
 ### New
