@@ -17,6 +17,7 @@
     "test:upgrade": "node tests/e2e/run-upgrade.mjs",
     "test:a11y": "node tests/e2e/run-a11y.mjs",
     "test:soak": "node tests/e2e/run-soak.mjs",
+    "test:smoke": "node tests/smoke/run-chromium-smoke.mjs",
     "check": "npm run verify && npm test",
     "package": "node scripts/package.mjs",
     "inspect:package": "node scripts/inspect-package.mjs",

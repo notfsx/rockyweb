@@ -4,6 +4,8 @@ Rockyweb answers cookie banners with the choice you set once, blocks ads and tra
 
 **[Install Rockyweb from the Chrome Web Store](https://chromewebstore.google.com/detail/rockyweb-cookie-consent-a/dlodnnanapkhbjihdhhkjdeofbmgmkmf)** (free, Chrome 116 or newer).
 
+The same package also runs in Microsoft Edge and Brave: cookie banners, blocking, the site switch, the element picker, reports and settings after a restart were checked in Edge 158 and Brave 1.100 on Windows 11 on 2 December 2026 (loaded unpacked; installing from the store in those browsers was not tried).
+
 ![Demo: a cookie banner on a labelled demo page is refused with the user's choice, the refusal survives a reload, and a box is hidden with the element picker and brought back with Ctrl+Z](docs/demo.gif)
 
 *Recorded with the real extension in a clean browser profile, on a demo page served from the recording computer. Re-record with `npm run demo`.*
@@ -204,6 +206,10 @@ npm run store:assets   # regenerate the store screenshots and promo tiles (needs
 npm run demo           # re-record docs/demo.gif in a clean profile on a labelled demo page (needs Playwright)
 ```
 
+```bash
+npm run test:smoke     # core flows in an installed Chrome, Edge or Brave (SMOKE_BROWSER=<path>), loaded over the DevTools pipe
+```
+
 Playwright and axe-core are dev dependencies: run `npm install`, then `npx playwright install chromium`.
 
 `npm run test:nano` loads `extension/` into your own Chrome through the debugging pipe, so no "Load unpacked" click is needed. Set `NANO_PROFILE` to keep its profile (and the multi-GB model) out of a synced folder such as OneDrive, and `NANO_DOWNLOAD=yes` to start the model download without asking.
@@ -237,6 +243,7 @@ tests/          unit tests and the end-to-end suite
 - After every Chrome start, Chrome loads Gemini Nano the first time something asks for it: 285 to 352 s on the test laptop in the latest runs (measured, three Chrome starts; 167 to 937 s in earlier rounds, and it depends on the hardware). "Describe a change" waits for it, says so, and the load goes on if you close the popup. Automatic optimisation leaves overlays alone until the model is ready (each request gives up after 20 s, later ones are answered at once while the load goes on).
 - Chrome unloads the model about a minute and a half after the last session closes (measured once: 94 s), and drops it about 5 minutes after its last answer even with a session open (measured twice). Loading it again took 176 to 292 s. Rockyweb keeps a session for 10 minutes after each "describe a change" and asks it a tiny question every 4 minutes meanwhile: a request 5 and 9 minutes later answered in 5.1 and 3.7 s (measured once). After the 10 minutes, the next request waits for a reload. This relies on Chrome behaviour that is not documented. With "keep the model loaded" on (the default once on-device AI is on), Rockyweb loads the model when Chrome starts and keeps it, as described under [On-device AI](#on-device-ai-off-by-default-heavy-on-purpose).
 - While the model is loaded, Chrome's own model process holds about 5 GB of memory and 3 GB of video memory, and during the 10 minute keep Rockyweb's service worker stays running.
+- In Brave with Shields on (the default), Shields blocks known ad scripts before Rockyweb sees them, so Rockyweb's ad count leaves those out; the ads are still blocked. Cookie banners, the site switch and the element picker work as in Chrome.
 - Sync was checked with unit tests and a browser check that plays the part of a second computer by writing Chrome's sync storage directly. Two real computers signed in to one Google account were not tested, nor Chrome's own sync timing between them.
 
 ## Real Gemini Nano: what was verified
