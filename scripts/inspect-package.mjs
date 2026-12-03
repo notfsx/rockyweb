@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Opens built store zips and checks what a reviewer will see: manifest.json at the root, the expected
 // version, every file the manifest and the pages refer to, the permissions, and no development files.
-//   node scripts/inspect-package.mjs dist/rockyweb-chrome-1.2.0.zip [more.zip ...]
+//   node scripts/inspect-package.mjs dist/rockyweb-chrome-1.3.0.zip dist/rockyweb-firefox-1.3.0.zip
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
