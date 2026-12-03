@@ -1,6 +1,6 @@
 {
   "name": "rockyweb",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Rockyweb: a Manifest V3 extension that answers cookie banners, blocks ads and trackers, and makes reversible page changes with on-device AI.",
   "license": "MIT",
@@ -19,7 +19,9 @@
     "test:soak": "node tests/e2e/run-soak.mjs",
     "check": "npm run verify && npm test",
     "package": "node scripts/package.mjs",
+    "inspect:package": "node scripts/inspect-package.mjs",
     "store:assets": "node scripts/store-assets.mjs",
+    "demo": "node scripts/demo.mjs",
     "test:nano": "node tests/nano/run-real-nano.mjs",
     "perf": "node tests/perf/compare-modes.mjs",
     "test:sites": "node tests/sites/run-sites.mjs && node tests/sites/report.mjs"
