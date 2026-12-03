@@ -1,27 +1,34 @@
 # Rockyweb
 
-A Manifest V3 Chrome extension that answers cookie popups with your choices, blocks ads and trackers, and lets you hide anything on a page with a click. Named after Rocky, a British cocker spaniel. Set your preferences once and get on with browsing.
+Rockyweb answers cookie banners with the choice you set once, blocks ads and trackers, and lets you hide anything on a page with a click. Every site gets a simple on/off switch, so a page that misbehaves is one click from working again. It never accepts cookies on your behalf, has no accounts or servers, and keeps everything in your browser. Named after Rocky, a British cocker spaniel.
 
-The loadable extension is the **`extension/`** folder. Everything else is tooling and is not shipped.
+**[Install Rockyweb from the Chrome Web Store](https://chromewebstore.google.com/detail/rockyweb-cookie-consent-a/dlodnnanapkhbjihdhhkjdeofbmgmkmf)** (free, Chrome 116 or newer).
 
-## Install for testing
+The same package also runs in Microsoft Edge and Brave: cookie banners, blocking, the site switch, the element picker, reports and settings after a restart were checked in Edge 158 and Brave 1.100 on Windows 11 on 2 December 2026 (loaded unpacked; installing from the store in those browsers was not tried).
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and pick the `extension` folder.
-3. Pin Rockyweb to the toolbar.
+![Demo: a cookie banner on a labelled demo page is refused with the user's choice, the refusal survives a reload, and a box is hidden with the element picker and brought back with Ctrl+Z](docs/demo.gif)
 
-Chrome 116 or newer. No build step is needed.
+*Recorded with the real extension in a clean browser profile, on a demo page served from the recording computer. Re-record with `npm run demo`.*
 
-A fresh install opens a two-step setup (`options.html#welcome`). Protection already runs with the defaults before it, and closing the tab half way changes nothing.
+## Something wrong on a website?
 
-1. A short intro to what Rockyweb does, with a next button.
-2. The general settings for every website: default mode, the answer to cookie popups, and how hard Rockyweb works, already set to the defaults, so done with nothing changed keeps them. Choices are saved on done. Only when Chrome reports that this computer can run its on-device model, the on-device AI switch sits at the bottom: off, and turned on through the same explanation and confirm as under settings, AI. Opening setup never downloads the model; only "download and turn on" does.
+Open the Rockyweb toolbar popup on that page, choose **report a site problem**, pick what went wrong, then **copy report** and **open GitHub issue form**, and paste it in. The report holds only the site name (never the full address), your Rockyweb and browser versions, and the protection mode; in a private window or on a local address the site name is left out unless you tick it. You read and edit it before anything leaves your computer, and Rockyweb sends nothing itself. Issues on GitHub are public.
 
-After done, the settings page opens. Changes for a single website live on the toolbar icon. Updates never open setup.
+No popup to hand? Use the [site problem form](https://github.com/notfsx/rockyweb/issues/new?template=site-problem.yml) directly.
+
+Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) walks through turning a report into a fixture, a test and a pull request.
+
+## What it does
+
+- **Cookie banners:** answered with your choices through the consent platform's own controls where it can, and by finding the right button on dozens of others, in 14 languages. Pages left unscrollable are fixed.
+- **Ads and trackers:** known ad networks, analytics, session recorders and advertising pixels are blocked with the browser's built-in request blocking; trackers that follow you across three or more sites lose their cookies.
+- **One switch per site:** off, consent only, balanced (the default), strict, or your own mix.
+- **Hide anything:** point and click, remembered per site, undone with one key.
+- **Optional, experimental on-device AI** (off by default, for powerful computers): see [On-device AI](#on-device-ai-off-by-default-heavy-on-purpose).
 
 ## Using it
 
-- **Popup:** the site, an on/off switch, the protection mode (off, consent, balanced, strict) and live numbers.
+- **Popup:** the site, an on/off switch, "report a site problem", the protection mode (off, consent, balanced, strict) and live numbers.
 - **Gear icon in the popup:** per-engine switches, cookie categories, an allow / cookies / block choice for every third-party domain, the element picker and a link to settings.
 - **Element picker:** click to hide, arrow keys to widen or narrow, Ctrl+Z (Cmd+Z on Mac) to undo, Esc when done. Hidden elements are remembered per site.
 - **Changes on this site (popup):** every page change you described and every page fix, each with on, off and delete.
@@ -124,6 +131,23 @@ Everything stays in the browser (`chrome.storage.local` and `chrome.storage.sess
 
 How much tracking it stops, measured on 43 real websites and two public tests with Rockyweb off, Balanced and Strict: [tests/sites/privacy.md](tests/sites/privacy.md). In short (measured 2026-11-20): tracker requests per page from a median of 13 to 5 in Balanced and 2 in Strict, third-party tracker cookies from 660 to 21 and 17 across the pages, and adblock-tester.com from 41 to 58 and 61.
 
+## Install for development (load unpacked)
+
+The loadable extension is the **`extension/`** folder. Everything else is tooling and is not shipped.
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and pick the `extension` folder.
+3. Pin Rockyweb to the toolbar.
+
+Chrome 116 or newer. No build step is needed.
+
+A fresh install opens a two-step setup (`options.html#welcome`). Protection already runs with the defaults before it, and closing the tab half way changes nothing.
+
+1. A short intro to what Rockyweb does, with a next button.
+2. The general settings for every website: default mode, the answer to cookie popups, and how hard Rockyweb works, already set to the defaults, so done with nothing changed keeps them. Choices are saved on done. Only when Chrome reports that this computer can run its on-device model, the on-device AI switch sits at the bottom: off, and turned on through the same explanation and confirm as under settings, AI. Opening setup never downloads the model; only "download and turn on" does.
+
+After done, the settings page opens. Changes for a single website live on the toolbar icon. Updates never open setup.
+
 ## Development
 
 ```bash
@@ -178,6 +202,14 @@ npm run test:nano      # real Gemini Nano on your own machine (see tests/nano/ru
 npm run store:assets   # regenerate the store screenshots and promo tiles (needs Playwright)
 ```
 
+```bash
+npm run demo           # re-record docs/demo.gif in a clean profile on a labelled demo page (needs Playwright)
+```
+
+```bash
+npm run test:smoke     # core flows in an installed Chrome, Edge or Brave (SMOKE_BROWSER=<path>), loaded over the DevTools pipe
+```
+
 Playwright and axe-core are dev dependencies: run `npm install`, then `npx playwright install chromium`.
 
 `npm run test:nano` loads `extension/` into your own Chrome through the debugging pipe, so no "Load unpacked" click is needed. Set `NANO_PROFILE` to keep its profile (and the multi-GB model) out of a synced folder such as OneDrive, and `NANO_DOWNLOAD=yes` to start the model download without asking.
@@ -195,6 +227,7 @@ extension/      the extension (manifest, background, content script, popup, opti
   ui/           theme, fonts and UI helpers
   icons/        icons (generated from assets/rocky-logo.webp)
 assets/         logo source artwork (not shipped)
+docs/           the README demo (not shipped)
 scripts/        build, verify, package and store image scripts
 store/          Web Store listing text and images
 tests/          unit tests and the end-to-end suite
@@ -210,6 +243,7 @@ tests/          unit tests and the end-to-end suite
 - After every Chrome start, Chrome loads Gemini Nano the first time something asks for it: 285 to 352 s on the test laptop in the latest runs (measured, three Chrome starts; 167 to 937 s in earlier rounds, and it depends on the hardware). "Describe a change" waits for it, says so, and the load goes on if you close the popup. Automatic optimisation leaves overlays alone until the model is ready (each request gives up after 20 s, later ones are answered at once while the load goes on).
 - Chrome unloads the model about a minute and a half after the last session closes (measured once: 94 s), and drops it about 5 minutes after its last answer even with a session open (measured twice). Loading it again took 176 to 292 s. Rockyweb keeps a session for 10 minutes after each "describe a change" and asks it a tiny question every 4 minutes meanwhile: a request 5 and 9 minutes later answered in 5.1 and 3.7 s (measured once). After the 10 minutes, the next request waits for a reload. This relies on Chrome behaviour that is not documented. With "keep the model loaded" on (the default once on-device AI is on), Rockyweb loads the model when Chrome starts and keeps it, as described under [On-device AI](#on-device-ai-off-by-default-heavy-on-purpose).
 - While the model is loaded, Chrome's own model process holds about 5 GB of memory and 3 GB of video memory, and during the 10 minute keep Rockyweb's service worker stays running.
+- In Brave with Shields on (the default), Shields blocks known ad scripts before Rockyweb sees them, so Rockyweb's ad count leaves those out; the ads are still blocked. Cookie banners, the site switch and the element picker work as in Chrome.
 - Sync was checked with unit tests and a browser check that plays the part of a second computer by writing Chrome's sync storage directly. Two real computers signed in to one Google account were not tested, nor Chrome's own sync timing between them.
 
 ## Real Gemini Nano: what was verified

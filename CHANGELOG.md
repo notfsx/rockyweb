@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+### New
+
+- **Report a site problem** from the toolbar popup, next to the site switch. Pick what went wrong (a cookie banner missed or answered the wrong way, a broken page, or something hidden that should show) and Rockyweb writes a short report you can read and edit: the site name only, never the full address; the Rockyweb and browser versions; the protection mode, including Light mode; and a country if you add one. In a private window, and on local or numeric addresses, the site name is left out unless you tick it. "Copy report" copies it (or selects it for you to copy if the browser will not), and "open GitHub issue form" opens the public form in a tab behind the popup. Nothing is stored or sent by Rockyweb.
+
+### Changed
+
+- The GitHub site problem form takes a pasted report on its own, no longer requires a page address, and asks for the browser rather than Chrome alone.
+- The README leads with the Chrome Web Store link, a short demo and how to report a problem. Developer installation has its own section.
+- The Chrome package is now named `rockyweb-chrome-<version>.zip`.
+
 ## 1.1.1
 
 ### Changed

@@ -1,6 +1,6 @@
 # Rockyweb privacy policy
 
-Effective 28 November 2026.
+Effective 2 December 2026.
 
 Rockyweb is a browser extension that answers cookie popups, blocks ads and trackers, and hides page elements you choose. It is built so that nothing about you or your browsing leaves your device. The one exception is optional and off by default: if you turn on Chrome sync in Rockyweb, your settings and page changes are copied to your other computers through your own Google account (see below).
 
@@ -49,6 +49,10 @@ When you use **describe a change** (toolbar, gear) with page changes allowed, th
 **Page fixes** (settings, protection) are found by local rules, not the model. Only when page fixes are set to automatic and automatic optimisation is on, the model is asked about the less obvious ones, with the kind of fix, its position, its size on screen and a short label from the page. Page fixes never touch cookie notices, sign-in, payment, paywalls or anti-adblock messages.
 
 It never receives what you typed into the page, form values, passwords, cookies, page addresses or your browsing history. Nothing is sent to Rockyweb or anyone else. Automatic optimisation and page fixes never run in Incognito or in Light mode, and "describe a change" is not offered there.
+
+## Reporting a site problem
+
+"Report a site problem" in the toolbar popup builds a short text report inside the popup: the problem you picked, the website's name (only the hostname, never the path, query, port or anything after it), Rockyweb's version, your browser's name and major version when it states them plainly, the protection mode, and a country only if you type one. In a private window, and for local or numeric addresses, the website's name is left out unless you tick it. The report is never stored and never sent by Rockyweb. "Copy report" copies it to your clipboard, and "open GitHub issue form" opens the public issue form on GitHub in a new tab, without the report in its address. What you then paste and submit there is public, and GitHub's own privacy statement applies to it.
 
 ## What Rockyweb does not do
 

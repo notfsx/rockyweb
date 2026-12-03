@@ -8,7 +8,7 @@ Everything needed to publish Rockyweb. Text here is ready to paste into the deve
 npm run package
 ```
 
-Upload `dist/rockyweb-1.1.1.zip`. The script runs the verification checks first and leaves out Chrome's `_metadata` cache.
+Upload `dist/rockyweb-chrome-1.2.0.zip`. The script runs the verification checks first and leaves out Chrome's `_metadata` cache.
 
 ## 2. Store listing
 
@@ -55,6 +55,9 @@ Uses less of your computer. Turns off on-device AI, page fixes, tracker learning
 
 HIDE ANYTHING WITH A CLICK
 Point at a banner, click, done. Rockyweb remembers it for that site. Undo is one key away.
+
+SOMETHING WRONG ON A SITE?
+Open the toolbar popup and choose "report a site problem". Rockyweb builds a short report you can read and edit (the site name, never the full address; your Rockyweb and browser versions; the protection mode), and you copy it into Rockyweb's public issue form yourself. Nothing is sent for you.
 
 PRIVATE BY DESIGN
 Everything stays in your browser. No servers, no accounts, no analytics, no remote code. Want the same settings on another computer? Turn on Chrome sync in settings (off by default): your settings and saved page changes travel through your own Google account, while learned trackers, statistics and anything from Incognito stay on this computer.
@@ -103,13 +106,13 @@ Rockyweb protects privacy while browsing: it answers cookie consent popups with 
 ## 5. Notes for the reviewer (optional field)
 
 ```
-No login needed. A setup tab opens once after install: a short intro, then the general settings (default mode, cookie popup answer, how hard Rockyweb works), already at the defaults. Protection runs before setup is finished. On-device AI is off by default; on a computer that can run Chrome's model, setup shows its switch at the bottom, and turning it on there or under settings, AI, goes through an explanation of its memory and battery cost and a confirm step. Nothing downloads until that confirm is clicked. To test: open any news site with a cookie banner; Rockyweb answers it quietly; the toolbar badge and popup show what it did (an on-page confirmation can be turned on in settings). Click the toolbar icon for the per-site switch and modes; the gear icon shows advanced controls and "hide an element". "Describe a change" and page fixes need Chrome's built-in AI and only change how a page looks; each change is listed under "changes on this site" with a switch and a delete button. Settings live on the options page.
+No login needed. A setup tab opens once after install: a short intro, then the general settings (default mode, cookie popup answer, how hard Rockyweb works), already at the defaults. Protection runs before setup is finished. On-device AI is off by default; on a computer that can run Chrome's model, setup shows its switch at the bottom, and turning it on there or under settings, AI, goes through an explanation of its memory and battery cost and a confirm step. Nothing downloads until that confirm is clicked. To test: open any news site with a cookie banner; Rockyweb answers it quietly; the toolbar badge and popup show what it did (an on-page confirmation can be turned on in settings). Click the toolbar icon for the per-site switch and modes, and "report a site problem" (it builds a text report in the popup to copy, and opens the public GitHub issue form in a background tab; nothing is sent by the extension); the gear icon shows advanced controls and "hide an element". "Describe a change" and page fixes need Chrome's built-in AI and only change how a page looks; each change is listed under "changes on this site" with a switch and a delete button. Settings live on the options page.
 ```
 
 ## 6. Before you submit
 
-- [x] `npm run check`, `npm run test:e2e`, `npm run test:a11y` and `npm run test:upgrade` pass (2026-11-28, for 1.1.1)
+- [x] `npm run check`, `npm run test:e2e`, `npm run test:a11y` and `npm run test:upgrade` pass (2026-12-02, for 1.2.0)
 - [x] `npm run test:nano` passes on a machine with Chrome's on-device AI (real model, all Rockyweb pages closed; 2026-11-20, see `tests/nano/results.md`)
-- [x] Version in `extension/manifest.json` bumped for every new upload (1.1.1)
-- [ ] Repository public, so the privacy policy URL opens
+- [x] Version in `extension/manifest.json` bumped for every new upload (1.2.0)
+- [x] Repository public, so the privacy policy URL opens
 - [ ] Developer account has a verified contact email

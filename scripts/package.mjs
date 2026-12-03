@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds dist/rockyweb-<version>.zip for the Chrome Web Store from ./extension (runs verify first).
+// Builds dist/rockyweb-chrome-<version>.zip for the Chrome Web Store from ./extension (runs verify first).
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -90,6 +90,6 @@ end.writeUInt32LE(offset, 16);
 
 const outDir = path.join(ROOT, 'dist');
 fs.mkdirSync(outDir, { recursive: true });
-const outFile = path.join(outDir, `rockyweb-${manifest.version}.zip`);
+const outFile = path.join(outDir, `rockyweb-chrome-${manifest.version}.zip`);
 fs.writeFileSync(outFile, Buffer.concat([...locals, centralBuf, end]));
 console.log(`wrote ${path.relative(ROOT, outFile)} (${central.length / 2} files, ${(fs.statSync(outFile).size / 1024).toFixed(0)} KB)`);

@@ -113,3 +113,18 @@ body { overflow-x: hidden; }
 .plan b { color: var(--main); font-weight: 500; }
 .note.warn { color: var(--error); }
 .adj-consent .adj-optout { padding: 4px 0 0; text-align: left; }
+
+/* report a site problem */
+.report-open { display: inline-block; margin-top: 3px; border: 0; background: none; padding: 0; color: var(--sub-dim); font-size: var(--fs-s); text-decoration: underline; text-underline-offset: 2px; }
+.report-open:hover { color: var(--text); }
+.report { display: flex; flex-direction: column; gap: 6px; }
+.report-title { margin: 0; font-size: var(--fs-l); font-weight: 500; color: var(--text); }
+.report-choices { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 2px; }
+.report-choices legend { padding: 0; margin-bottom: 4px; font-size: var(--fs-s); color: var(--sub-dim); }
+.report-choice, .report-check { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: var(--fs-m); color: var(--text); }
+.report-choice input, .report-check input { margin: 0; accent-color: var(--main); }
+.report-label { margin-top: 6px; font-size: var(--fs-s); color: var(--sub-dim); }
+.report-country { padding: 6px 10px; border: 0; border-radius: var(--radius); background: var(--sub-alt); color: var(--text); font: inherit; font-size: var(--fs-m); }
+.report-country:focus { outline: 2px solid var(--sub-alt-2); }
+.report-text { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-s); min-height: 150px; }
+.report .describe-actions { flex-wrap: wrap; }
