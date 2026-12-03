@@ -1,5 +1,7 @@
 // Rockyweb service worker: storage, network rules, tracker learning, messaging.
-importScripts(
+// Chrome runs this as a service worker and loads the shared files here. Firefox runs it as an event page
+// whose manifest lists the same files first (see scripts/build-firefox.mjs), so importScripts is absent.
+if (typeof importScripts === 'function') importScripts(
   'shared/constants.js',
   'shared/domain.js',
   'shared/filter-lists.js',
@@ -572,8 +574,17 @@ function onHeadersReceived(d) {
   }).catch(noop);
 }
 
+// How a blocked request ends: Chrome says ERR_BLOCKED_BY_CLIENT; Firefox says NS_ERROR_ABORT, which
+// it also uses for other cancelled requests, so a count still needs our own rules to say "block".
+const BLOCKED_ERRORS = new Set(['net::ERR_BLOCKED_BY_CLIENT', 'NS_ERROR_ABORT']);
+// Firefox's preloader asks for a script twice (speculative, then real): count one per URL and moment.
+const lastBlocked = new Map();
+
 function onRequestError(d) {
-  if (d.tabId < 0 || d.type === 'main_frame' || d.error !== 'net::ERR_BLOCKED_BY_CLIENT') return;
+  if (d.tabId < 0 || d.type === 'main_frame' || !BLOCKED_ERRORS.has(d.error)) return;
+  const prev = lastBlocked.get(d.tabId);
+  if (prev && prev.url === d.url && d.timeStamp - prev.at < 2000) return;
+  lastBlocked.set(d.tabId, { url: d.url, at: d.timeStamp });
   ready().then(() => {
     const rec = tabs.get(d.tabId);
     if (!rec || !rec.siteKey) return;
@@ -612,16 +623,22 @@ function applyObservationMode() {
   } else {
     wr.onBeforeRequest.removeListener(onBeforeMainFrame);
     wr.onBeforeRequest.addListener(onBeforeAny, WEB_FILTER);
-    wr.onSendHeaders.addListener(onSendHeaders, WEB_FILTER, ['requestHeaders', 'extraHeaders']);
-    wr.onHeadersReceived.addListener(onHeadersReceived, WEB_FILTER, ['responseHeaders', 'extraHeaders']);
+    wr.onSendHeaders.addListener(onSendHeaders, WEB_FILTER, REQUEST_HEADERS);
+    wr.onHeadersReceived.addListener(onHeadersReceived, WEB_FILTER, RESPONSE_HEADERS);
   }
   observing = want;
 }
 
+// Chrome hides Cookie and Set-Cookie unless asked with 'extraHeaders'; Firefox always shows them and
+// rejects the word, so it is only passed where the browser lists it.
+const EXTRA_HEADERS = Object.values(chrome.webRequest.OnSendHeadersOptions || {}).includes('extraHeaders') ? ['extraHeaders'] : [];
+const REQUEST_HEADERS = ['requestHeaders', ...EXTRA_HEADERS];
+const RESPONSE_HEADERS = ['responseHeaders', ...EXTRA_HEADERS];
+
 // Listeners must be registered synchronously at start-up; Light mode detaches them once state loads.
 chrome.webRequest.onBeforeRequest.addListener(onBeforeAny, WEB_FILTER);
-chrome.webRequest.onSendHeaders.addListener(onSendHeaders, WEB_FILTER, ['requestHeaders', 'extraHeaders']);
-chrome.webRequest.onHeadersReceived.addListener(onHeadersReceived, WEB_FILTER, ['responseHeaders', 'extraHeaders']);
+chrome.webRequest.onSendHeaders.addListener(onSendHeaders, WEB_FILTER, REQUEST_HEADERS);
+chrome.webRequest.onHeadersReceived.addListener(onHeadersReceived, WEB_FILTER, RESPONSE_HEADERS);
 chrome.webRequest.onErrorOccurred.addListener(onRequestError, WEB_FILTER);
 loadState().then(applyObservationMode).catch(noop);
 // Every worker start (Chrome starting, an alarm, any event): load the model again if the user keeps it loaded.
@@ -630,6 +647,7 @@ loadState().then(syncModelKeep).catch(noop);
 chrome.tabs.onRemoved.addListener((tabId) => {
   cancelAiForTab(tabId);
   tabs.delete(tabId);
+  lastBlocked.delete(tabId);
   saveTabsSoon();
 });
 
