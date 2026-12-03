@@ -18,6 +18,7 @@ export function loadShared() {
     'shared/ai-policy.js',
     'shared/page-edits.js',
     'shared/sync.js',
+    'shared/report.js',
     'engines/consent-rules.js',
     'engines/ai-broker.js'
   ]) {

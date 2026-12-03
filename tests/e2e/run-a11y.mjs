@@ -142,6 +142,18 @@ try {
   await radioKeys(p, 'popup');
   await p.close();
 
+  // Report a site problem: the choices, then the editable report with its actions.
+  p = await popup(shopTab, () => !!document.querySelector('#report-open'));
+  await p.click('#report-open');
+  await sleep(300);
+  await audit(p, 'popup: report a site problem, choices');
+  await keyboard(p, 'popup: report a site problem, choices');
+  await p.click('#report-page_broken');
+  await sleep(400);
+  await audit(p, 'popup: report a site problem, report');
+  await keyboard(p, 'popup: report a site problem, report');
+  await p.close();
+
   await msg(A.SET_SITE_TIER, { siteKey: 'shop.test', tier: 'off' });
   p = await popup(shopTab, () => !!document.querySelector('.stats'));
   await audit(p, 'popup: website switched off');

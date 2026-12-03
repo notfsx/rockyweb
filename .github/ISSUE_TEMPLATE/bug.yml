@@ -3,7 +3,7 @@ description: Something in Rockyweb itself, or a suggestion.
 body:
   - type: markdown
     attributes:
-      value: For security problems, please use the Security tab and "Report a vulnerability" instead.
+      value: For security problems, please use the Security tab and "Report a vulnerability" instead. For a problem on one website, use the site problem form.
   - type: textarea
     id: what
     attributes:
@@ -17,5 +17,5 @@ body:
   - type: input
     id: versions
     attributes:
-      label: Rockyweb and Chrome versions
-      placeholder: Rockyweb 1.1.0, Chrome 157
+      label: Rockyweb and browser versions
+      placeholder: Rockyweb 1.2.0, Chrome 158 (or Firefox, Edge, Brave)

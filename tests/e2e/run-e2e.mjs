@@ -795,6 +795,117 @@ try {
     assert.ok(st);
   });
 
+  // ---- report a site problem: built in the popup, never stored or sent
+  const tabFor = (prefix) => ext.evaluate((u) => chrome.tabs.query({}).then((ts) => ts.find((t) => (t.url || '').startsWith(u)).id), prefix);
+  const openReportFor = async (url, prefix) => {
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.waitForLoadState('load');
+    const tabId = await tabFor(prefix);
+    const pop = await context.newPage();
+    await pop.setViewportSize({ width: 340, height: 700 });
+    await pop.goto(`chrome-extension://${extId}/popup.html?tabId=${tabId}`);
+    await pop.waitForSelector('#report-open');
+    // Keyboard only: focus the link, open it, then choose a problem with the arrow keys.
+    await pop.focus('#report-open');
+    await pop.keyboard.press('Enter');
+    await pop.waitForSelector('input[name="report-problem"]');
+    return { page, pop };
+  };
+
+  await check('report a site problem: keyboard only, hostname only, version, browser and mode; nothing stored', async () => {
+    const { page, pop } = await openReportFor(`${at('news.example-report.co.uk', '/landing')}?session=abc123&email=me%40example.com#comments`, at('news.example-report.co.uk', '/'));
+    const focused = await pop.evaluate(() => document.activeElement && document.activeElement.name);
+    assert.equal(focused, 'report-problem', 'focus moves to the first choice');
+    await pop.keyboard.press('ArrowDown'); // second choice: answered the wrong way
+    await pop.keyboard.press('Space');
+    await pop.waitForSelector('#report-text');
+    const r = await poll(() => pop.evaluate(() => {
+      const t = document.getElementById('report-text').value;
+      return /^Browser: /m.test(t) ? { text: t, host: document.getElementById('report-host').checked, buttons: [...document.querySelectorAll('.report .adj-btn')].map((b) => b.textContent) } : null;
+    }));
+    assert.match(r.text, /^Problem: The cookie banner was answered the wrong way$/m);
+    assert.match(r.text, /^Site: news\.example-report\.co\.uk$/m);
+    const version = await pop.evaluate(() => chrome.runtime.getManifest().version);
+    assert.match(r.text, new RegExp(`^Rockyweb: ${version.replace(/\./g, '\\.')}$`, 'm'));
+    assert.match(r.text, /^Browser: (\S.* \d+|\(please add your browser and its version\))$/m);
+    assert.match(r.text, /^Protection: balanced \(default\)$/m);
+    for (const leak of ['session', 'abc123', 'email', 'comments', '/landing', String(PORT)]) {
+      if (leak === '80' && PORT === 80) continue;
+      assert.ok(!r.text.includes(leak), `report contains ${leak}`);
+    }
+    assert.equal(r.host, true, 'a public site is included by default');
+    assert.deepEqual(r.buttons, ['copy report', 'open GitHub issue form', 'cancel']);
+    const stored = await ext.evaluate(async () => JSON.stringify([await chrome.storage.local.get(null), await chrome.storage.session.get(null)]));
+    assert.ok(!stored.includes('site problem report'), 'the report is never stored');
+    await pop.close();
+    await page.close();
+  });
+
+  await check('report a site problem: copy, the manual-copy fallback, and the plain issue form link', async () => {
+    const { page, pop } = await openReportFor(at('shop.example-report.co.uk', '/landing'), at('shop.example-report.co.uk', '/'));
+    await pop.click('#report-page_broken');
+    await pop.waitForSelector('#report-text');
+    await pop.fill('#report-country', 'United Kingdom');
+    await pop.press('#report-country', 'Tab');
+    await poll(() => pop.evaluate(() => /^Country: United Kingdom$/m.test(document.getElementById('report-text').value)));
+    // The user's own words under the last heading are kept when a choice changes.
+    await pop.evaluate(() => { const a = document.getElementById('report-text'); a.value += 'The basket button does nothing.'; a.dispatchEvent(new Event('input')); });
+    await pop.click('#report-wrongly_hidden');
+    const kept = await pop.evaluate(() => document.getElementById('report-text').value);
+    assert.match(kept, /^Problem: Something was hidden that should show$/m);
+    assert.ok(kept.endsWith('The basket button does nothing.'), kept);
+
+    await pop.evaluate(() => { window.__copied = null; Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: (t) => { window.__copied = t; return Promise.resolve(); } }); });
+    await pop.click('#report-copy');
+    const ok = await poll(() => pop.evaluate(() => (document.getElementById('report-status') ? { status: document.getElementById('report-status').textContent, copied: window.__copied, text: document.getElementById('report-text').value } : null)));
+    assert.match(ok.status, /^Copied/);
+    assert.equal(ok.copied, ok.text, 'exactly the edited report is copied');
+
+    // No clipboard access at all: the report is selected for Ctrl+C and the popup says so.
+    await pop.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new Error('denied')) });
+      document.execCommand = () => false;
+    });
+    await pop.click('#report-copy');
+    const manual = await poll(() => pop.evaluate(() => {
+      const s = document.getElementById('report-status');
+      const a = document.getElementById('report-text');
+      return s && /Ctrl\+C/.test(s.textContent) ? { focused: document.activeElement === a, start: a.selectionStart, end: a.selectionEnd, len: a.value.length } : null;
+    }));
+    assert.ok(manual && manual.focused, 'the report has focus');
+    assert.equal(manual.start, 0);
+    assert.equal(manual.end, manual.len, 'the whole report is selected');
+
+    const before = await ext.evaluate(() => chrome.tabs.query({}).then((ts) => ts.map((t) => t.id)));
+    await pop.click('#report-form');
+    const opened = await poll(() => ext.evaluate((ids) => chrome.tabs.query({}).then((ts) => ts.find((t) => !ids.includes(t.id) && (t.pendingUrl || t.url)) || null), before));
+    assert.equal(opened.pendingUrl || opened.url, 'https://github.com/notfsx/rockyweb/issues/new?template=site-problem.yml', 'a plain link: no report in the address');
+    assert.equal(opened.active, false, 'opened behind the popup, so the report stays to copy');
+    assert.ok(!pop.isClosed(), 'the popup stays open');
+    assert.match(await pop.textContent('#report-status'), /issue form is open/);
+    await ext.evaluate((id) => chrome.tabs.remove(id), opened.id);
+
+    await pop.keyboard.press('Escape');
+    const closed = await poll(() => pop.evaluate(() => (!document.querySelector('.report') ? document.activeElement && document.activeElement.id : null)));
+    assert.equal(closed, 'report-open', 'Escape cancels and puts focus back');
+    await pop.close();
+    await page.close();
+  });
+
+  await check('report a site problem: a local address is left out until ticked', async () => {
+    const { page, pop } = await openReportFor(at('localhost', '/landing?token=x'), at('localhost', '/'));
+    await pop.click('#report-banner_missed');
+    const v = await pop.evaluate(() => ({ text: document.getElementById('report-text').value, ticked: document.getElementById('report-host').checked, note: document.getElementById('report-host-note').textContent }));
+    assert.equal(v.ticked, false);
+    assert.match(v.note, /local or internal/);
+    assert.match(v.text, /^Site: \(left out\)$/m);
+    await pop.click('#report-host');
+    assert.match(await pop.evaluate(() => document.getElementById('report-text').value), /^Site: localhost$/m);
+    await pop.close();
+    await page.close();
+  });
+
   const shots = process.env.E2E_SCREENSHOTS;
   if (shots) {
     fs.mkdirSync(shots, { recursive: true });

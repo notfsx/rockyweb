@@ -1,46 +1,56 @@
 name: A website breaks or a cookie banner is missed
-description: Something on a website does not work, or a cookie banner was not answered the way you chose.
+description: Something on a website does not work, a cookie banner was not answered the way you chose, or something was hidden that should show.
 labels: [site]
 body:
   - type: markdown
     attributes:
-      value: Please leave out anything personal. No cookies, account pages, or screenshots showing your details.
-  - type: input
-    id: url
+      value: |
+        Issues here are public. Please leave out anything personal: no account pages, cookies, page addresses with personal details, or screenshots showing your details.
+
+        **Quickest way:** in the Rockyweb toolbar popup, choose "report a site problem", then "copy report", and paste it in the first box below. That is enough on its own: you can leave the other boxes empty.
+  - type: textarea
+    id: report
     attributes:
-      label: Page address
-      description: A public page that shows the problem, without login or personal query strings.
-      placeholder: https://www.example.com/news/article
-    validations:
-      required: true
+      label: Report from the Rockyweb popup
+      description: Paste what "copy report" gave you. Read it through first; you can edit it.
+      render: text
+  - type: input
+    id: site
+    attributes:
+      label: Website
+      description: Only if you did not paste a report. The site name is enough, for example www.example.com. Leave out anything after the name.
+      placeholder: www.example.com
   - type: dropdown
     id: problem
     attributes:
       label: What happened
+      description: Only if you did not paste a report.
       options:
         - The cookie banner was not answered
         - The cookie banner was answered the wrong way
         - Part of the page is missing or broken
+        - Something was hidden that should show
         - The page will not scroll
         - Something else
-    validations:
-      required: true
   - type: input
     id: mode
     attributes:
       label: Mode shown in the toolbar popup
-      placeholder: balanced, strict, consent, custom, Light
+      description: Only if you did not paste a report.
+      placeholder: balanced, strict, consent, custom, and whether Light mode is on
+  - type: input
+    id: versions
+    attributes:
+      label: Rockyweb and browser versions
+      description: Only if you did not paste a report.
+      placeholder: Rockyweb 1.2.0, Chrome 158 (or Firefox, Edge, Brave)
   - type: input
     id: country
     attributes:
       label: Country you browsed from
-      description: Sites show different banners in different countries.
+      description: Optional. Sites show different banners in different countries.
   - type: textarea
     id: details
     attributes:
       label: What you expected, and anything else
-  - type: input
-    id: versions
-    attributes:
-      label: Rockyweb and Chrome versions
-      placeholder: Rockyweb 1.1.0, Chrome 157
+      description: For example which button Rockyweb pressed, or what stopped working. It helps to say whether the problem goes away when you switch Rockyweb off for the site.

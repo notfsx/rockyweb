@@ -39,6 +39,8 @@
   const model = { base: null, kind: '', ctrl: null, startedAt: 0, ready: false };
   let ticker = 0;
   let previewPort = null;
+  // "Report a site problem": lives only in this popup. Nothing is stored, and Rockyweb sends nothing.
+  const report = { open: false, problem: '', host: '', reason: '', includeHost: false, country: '', text: '', browser: null, status: '' };
 
   gear.append(icon('gear'));
   gear.addEventListener('click', () => {
@@ -139,6 +141,7 @@
     gear.hidden = false;
     gear.setAttribute('aria-pressed', String(advanced));
     if (errorMsg) main.append(h('p', { class: 'error', role: 'alert', text: errorMsg }));
+    if (report.open) { main.append(renderReport(data.config)); return; }
     if (advanced) main.append(...renderAdvanced(data.config));
     else main.append(...renderMain(data.config).filter(Boolean));
     main.append(renderFoot());
@@ -183,7 +186,8 @@
       h('section', { class: 'site' },
         h('div', { class: 'site-text' },
           h('div', { class: 'host', title: cfg.hostname, text: cfg.hostname }),
-          state),
+          state,
+          h('button', { class: 'report-open', id: 'report-open', type: 'button', onclick: openReport, text: 'report a site problem' })),
         toggle(on, setEnabled, `Protection on ${cfg.hostname}`)),
       h('div', { class: 'modes' }, bar),
       h('section', { class: 'stats', 'aria-label': 'This page' },
@@ -736,6 +740,127 @@
       h('button', { type: 'button', onclick: startPicker }, icon('target'), 'hide an element'),
       cfg.source === 'site' ? h('button', { type: 'button', onclick: useDefault, title: 'Forget this site’s mode, switches and domain choices' }, icon('undo'), 'use default') : null,
       h('button', { type: 'button', onclick: openSettings }, icon('external'), 'all settings'));
+  }
+
+  // ---- report a site problem: an editable report the user copies into the public issue form
+
+  const HOST_LEFT_OUT = {
+    private: 'Left out because this is a private window.',
+    local: 'Left out because this looks like a local or internal address.',
+    ip: 'Left out because a numeric address can identify a network.'
+  };
+  const REPORT_STATUS = {
+    copied: 'Copied. Paste it into the issue form.',
+    manual: 'Rockyweb could not copy it for you. The report is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.',
+    opened: 'The issue form is open in a new tab. Paste the report there, read it through, then submit.'
+  };
+
+  // Only what the browser states about itself; anything unclear is left for the user to fill in.
+  async function browserIdentity() {
+    const info = {};
+    try { if (typeof browser !== 'undefined' && browser.runtime && browser.runtime.getBrowserInfo) info.firefox = await browser.runtime.getBrowserInfo(); } catch (_) { /* not Firefox */ }
+    try { if (navigator.userAgentData) info.brands = navigator.userAgentData.brands; } catch (_) { /* not offered */ }
+    try { if (navigator.brave && navigator.brave.isBrave) info.brave = await navigator.brave.isBrave(); } catch (_) { /* not Brave */ }
+    return RW.detectBrowser(info);
+  }
+
+  function reportFields(cfg) {
+    return {
+      problem: report.problem,
+      host: report.host,
+      includeHost: report.includeHost,
+      version: chrome.runtime.getManifest().version,
+      browser: report.browser,
+      protection: RW.protectionText(cfg.tier, cfg.source === 'site', data.operatingMode === 'light'),
+      country: report.country,
+      notes: RW.reportNotes(report.text)
+    };
+  }
+  const rebuildReport = (cfg) => { report.text = RW.buildReport(reportFields(cfg)); };
+
+  function openReport() {
+    const origin = RW.reportOrigin(tab.url || `https://${data.hostname}/`, data.incognito);
+    Object.assign(report, { open: true, problem: '', host: origin.host, reason: origin.reason, includeHost: origin.includeHost, country: '', text: '', status: '' });
+    render();
+    const first = main.querySelector('input[name="report-problem"]');
+    if (first) first.focus();
+    browserIdentity().then((b) => { report.browser = b; if (report.problem) { rebuildReport(data.config); render(); } });
+  }
+
+  function closeReport() {
+    Object.assign(report, { open: false, problem: '', host: '', text: '', country: '', status: '' });
+    render();
+    const back = document.getElementById('report-open');
+    if (back) back.focus();
+  }
+
+  async function copyReport() {
+    const area = document.getElementById('report-text');
+    const text = area ? area.value : report.text;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (_) { ok = false; }
+    if (!ok && area) {
+      area.focus();
+      area.select();
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    }
+    report.status = ok ? 'copied' : 'manual';
+    render();
+    if (!ok) {
+      const again = document.getElementById('report-text');
+      if (again) { again.focus(); again.select(); }
+    }
+  }
+
+  // A plain link to the form, opened behind the popup so the report stays here to copy.
+  function openIssueForm() {
+    Promise.resolve(chrome.tabs.create({ url: RW.ISSUE_FORM_URL, active: false })).catch(() => {});
+    report.status = 'opened';
+    render();
+  }
+
+  function renderReport(cfg) {
+    const sec = h('section', { class: 'report', 'aria-labelledby': 'report-title' });
+    sec.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeReport(); } });
+    sec.append(h('h2', { class: 'report-title', id: 'report-title', text: 'report a site problem' }));
+
+    const choices = h('fieldset', { class: 'report-choices' }, h('legend', { text: 'what went wrong?' }));
+    for (const p of RW.REPORT_PROBLEMS) {
+      const id = `report-${p.id}`;
+      choices.append(h('label', { class: 'report-choice', for: id },
+        h('input', { type: 'radio', name: 'report-problem', id, value: p.id, checked: report.problem === p.id,
+          onchange: () => { report.problem = p.id; report.status = ''; rebuildReport(cfg); render(); } }),
+        h('span', { text: p.label })));
+    }
+    sec.append(choices);
+
+    if (report.host) {
+      sec.append(h('label', { class: 'report-check', for: 'report-host' },
+        h('input', { type: 'checkbox', id: 'report-host', checked: report.includeHost,
+          onchange: (e) => { report.includeHost = e.target.checked; if (report.problem) rebuildReport(cfg); render(); } }),
+        h('span', { text: `include the site address (${report.host})` })));
+      if (report.reason) sec.append(h('p', { class: 'note', id: 'report-host-note', text: HOST_LEFT_OUT[report.reason] }));
+    }
+    const country = h('input', { class: 'report-country', id: 'report-country', type: 'text', maxlength: '60', autocomplete: 'off', value: report.country });
+    country.addEventListener('change', () => { report.country = country.value; if (report.problem) { rebuildReport(cfg); render(); } });
+    sec.append(h('label', { class: 'report-label', for: 'report-country', text: 'country you are browsing from (optional)' }), country);
+
+    if (!report.problem) {
+      sec.append(h('div', { class: 'describe-actions' }, h('button', { class: 'adj-btn', type: 'button', onclick: closeReport, text: 'cancel' })));
+      return sec;
+    }
+
+    const area = h('textarea', { class: 'describe-input report-text', id: 'report-text', rows: '9', spellcheck: 'false', 'aria-describedby': 'report-public' });
+    area.value = report.text;
+    area.addEventListener('input', () => { report.text = area.value; });
+    sec.append(h('label', { class: 'report-label', for: 'report-text', text: 'your report (you can edit it)' }), area,
+      h('p', { class: 'note', id: 'report-public', text: 'Issues on GitHub are public. Rockyweb sends nothing itself: you copy this, paste it into the form, read it through and submit it. Leave out anything personal.' }),
+      h('div', { class: 'describe-actions' },
+        h('button', { class: 'adj-btn primary', type: 'button', id: 'report-copy', onclick: copyReport, text: 'copy report' }),
+        h('button', { class: 'adj-btn', type: 'button', id: 'report-form', onclick: openIssueForm, text: 'open GitHub issue form' }),
+        h('button', { class: 'adj-btn', type: 'button', onclick: closeReport, text: 'cancel' })));
+    if (report.status) sec.append(h('p', { class: `note${report.status === 'manual' ? ' warn' : ''}`, role: 'status', id: 'report-status', text: REPORT_STATUS[report.status] }));
+    return sec;
   }
 
   function renderFoot() {
