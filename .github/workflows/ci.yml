@@ -40,3 +40,40 @@ jobs:
           name: rockyweb-chrome-zip
           path: dist/*.zip
           if-no-files-found: error
+
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The declared minimum (strict_min_version in scripts/build-firefox.mjs) and the current release.
+        firefox: ['142.0', 'latest']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: browser-actions/setup-firefox@v1
+        id: setup-firefox
+        with:
+          firefox-version: ${{ matrix.firefox }}
+      - name: Lint the Firefox build (web-ext)
+        run: npm run lint:firefox
+      - name: Firefox checks (headless, temporary add-on)
+        env:
+          ROCKYWEB_FIREFOX: ${{ steps.setup-firefox.outputs.firefox-path }}
+        run: npm run test:firefox
+      - name: Package and inspect
+        if: matrix.firefox == 'latest'
+        run: |
+          node scripts/package.mjs --target firefox
+          node scripts/inspect-package.mjs dist/rockyweb-firefox-*.zip
+      - uses: actions/upload-artifact@v7
+        if: matrix.firefox == 'latest'
+        with:
+          name: rockyweb-firefox-zip
+          path: dist/rockyweb-firefox-*.zip
+          if-no-files-found: error
